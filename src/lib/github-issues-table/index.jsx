@@ -1,79 +1,64 @@
-import React, { Component } from 'react';
-import Presenter from './presenter'
+import React, { useEffect, useState } from 'react';
+import { fetchIssues } from './github';
+import Presenter from './presenter';
 
-class GithubIssuesTable extends Component {
-    state = {
-        data: [],
-        loading: false,
-        error: false,
-        errorMessage: null,
-        filter: '',
-    }
+/**
+ * Table with the issues of a public GitHub repository.
+ * Props: `user`, `repo` and an optional `delay` (ms, default 200) that debounces the request.
+ */
+function GithubIssuesTable({ user, repo, delay = 200 }) {
+  // Result of the last finished request, tagged with the target it belongs to: while it does not match
+  // the current user/repo, the table is loading (derived, so no state is set synchronously in the effect).
+  const [result, setResult] = useState({
+    target: null,
+    data: [],
+    errorMessage: null,
+  });
+  const [filter, setFilter] = useState('');
 
-    componentDidMount() {
-        this.loadContent();
-    }
+  const missing = !user || !repo;
+  const target = `${user}/${repo}`;
 
-    componentDidUpdate(prevProps) {
-        if (this.props.user !== prevProps.user || this.props.repo !== prevProps.repo) {
-            this.loadContent();
-        }
-    }
+  useEffect(() => {
+    if (missing) return undefined;
 
-    handleFilter = e => {
-        this.setState({
-            filter: e.target.value,
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const data = await fetchIssues(user, repo, {
+          signal: controller.signal,
         });
-    }
+        setResult({ target, data, errorMessage: null });
+      } catch (error) {
+        if (error.name === 'AbortError') return;
+        setResult({ target, data: [], errorMessage: error.message });
+      }
+    }, delay);
 
-    loadContent = () => {
-        const { user, repo, delay = 200 } = this.props;
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [missing, user, repo, target, delay]);
 
-        if (!user || !repo) {
-            this.setState({
-                error: true,
-                errorMessage: 'no user/repo provided',
-            })
-            return;
-        }
+  const errorMessage = missing
+    ? 'no user/repo provided'
+    : result.target === target
+      ? result.errorMessage
+      : null;
 
-        this.setState({
-            loading: true,
-        }, () => {
-            setTimeout(() => {
-                fetch(`https://api.github.com/repos/${user}/${repo}/issues`)
-                .then(res => {
-                    // github api always provide a json response, even on error situations.
-                    return res.json().then(data => {
-                        if (!res.ok) throw new Error(data.message);
-                        return data;
-                    });
-                })
-                .then(data => {
-                    this.setState({
-                        data,
-                        error: false,
-                        errorMessage: null,
-                        loading: false,
-                    })
-                })
-                .catch(({ message }) => {
-                    this.setState({
-                        error: true,
-                        errorMessage: message,
-                        loading: false,
-                    })
-                });
-            }, delay)
-        });
-        
-    }
-
-    render() {
-        return (
-            <Presenter {...this.state} {...this.props} onFilterChange={this.handleFilter} />
-        );
-    }
+  return (
+    <Presenter
+      data={result.target === target ? result.data : []}
+      loading={!missing && result.target !== target}
+      error={errorMessage !== null}
+      errorMessage={errorMessage}
+      user={user}
+      repo={repo}
+      filter={filter}
+      onFilterChange={(event) => setFilter(event.target.value)}
+    />
+  );
 }
 
 export default GithubIssuesTable;
