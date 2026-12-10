@@ -14,11 +14,11 @@ The repo had no CI. Pins (0003) only help if something checks and moves them in 
 - Every `uses:` is pinned by full commit SHA with a `# vX.Y.Z` comment.
 - No deploy or publish job and no secrets in CI.
 - `dependabot.yml` covers `npm` and `github-actions`: weekly on Monday, 3-day cooldown (7 days for npm majors), `⬆️` commit prefix, `dependencies` label, minor and patch updates grouped, and `eslint` with `@eslint/js` grouped together.
-- Semver-major updates of `eslint` and `@eslint/js` are ignored as a deliberate pin (commit of 2026-12-09); they stay on 9.x.
+- Semver-major updates of `eslint`, `@eslint/js`, `react` and `react-dom` are ignored as deliberate pins (commit of 2026-12-09).
 - The default branch was renamed from `master` to `main` (2026-12-09).
 
 ## Consequences
 
 - Action and dependency bumps arrive as PRs that must pass CI.
-- ESLint 10 needs a manual decision.
+- Those majors need a manual decision.
 - Vulnerability reports go through SECURITY.md (GitHub private reporting).
